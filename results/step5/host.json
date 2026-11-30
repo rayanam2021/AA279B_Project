@@ -1,0 +1,6 @@
+{
+  "machine": "arm64",
+  "processor": "arm",
+  "python": "3.14.3",
+  "system": "macOS-26.5.2-arm64-arm-64bit-Mach-O"
+}

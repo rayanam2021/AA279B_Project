@@ -23,7 +23,10 @@ from .roe import (
 )
 from .satellites import Satellite, along_track_formation
 from .simulation import Simulation, SimulationResult
-from .visualization import FormationViewer
+try:  # PyVista/VTK are optional (e.g. headless or embedded benchmark targets)
+    from .visualization import FormationViewer
+except ImportError:  # pragma: no cover
+    FormationViewer = None
 
 try:  # SCP planner requires cvxpy; keep the core package usable without it.
     from .scp import (

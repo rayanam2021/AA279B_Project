@@ -4,3 +4,9 @@ results_quick/
 *.gif
 scratch_*.png
 *.DS_Store
+*.png
+*.pkl
+*.svg
+
+# interview-extension results are deliverables
+!results/**/*.png

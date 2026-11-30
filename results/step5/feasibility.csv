@@ -1,0 +1,10 @@
+target,method,p95_s,max_s,"fits: initial plan, delay 0.1 orbit","fits: initial plan, delay 0.25 orbit","fits: initial plan, delay 0.5 orbit","fits: initial plan, delay 0.75 orbit","fits: initial plan, delay 1 orbit",fits: closed-loop re-solve (per burn node)
+Laptop,Convex (no KOZ),0.02679030173458159,0.02839020825922489,True,True,True,True,True,True
+Laptop,"SCP, fixed slots, Sat-2 burns",1.6627065213862815,4.818746041040868,True,True,True,True,True,True
+Laptop,SCP + re-slotting,1.9677907775854693,6.828676333650947,True,True,True,True,True,True
+Raspberry Pi 5 (Cortex-A76),Convex (no KOZ),0.12055635780561715,0.127755937166512,True,True,True,True,True,True
+Raspberry Pi 5 (Cortex-A76),"SCP, fixed slots, Sat-2 burns",7.482179346238267,21.684357184683904,True,True,True,True,True,True
+Raspberry Pi 5 (Cortex-A76),SCP + re-slotting,8.855058499134612,30.72904350142926,True,True,True,True,True,True
+Raspberry Pi 4 (Cortex-A72),Convex (no KOZ),0.32148362081497905,0.3406824991106987,True,True,True,True,True,True
+Raspberry Pi 4 (Cortex-A72),"SCP, fixed slots, Sat-2 burns",19.952478256635377,57.82495249249041,False,True,True,True,True,False
+Raspberry Pi 4 (Cortex-A72),SCP + re-slotting,23.613489331025633,81.94411600381136,False,True,True,True,True,False

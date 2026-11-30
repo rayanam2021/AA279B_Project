@@ -1,0 +1,120 @@
+# Single source of truth for every parameter used by `study/` (Steps 1-5).
+# Regenerate everything with:   .venv/bin/python -m study.run_all
+# Lines tagged [CONFIRM] are assumptions the author still has to confirm.
+
+[meta]
+seed = 20261129            # master RNG seed (Monte Carlo, case subset selection)
+results_dir = "results"    # relative to the repo root
+workers = 8                # parallel worker processes for sweeps
+
+[scenario]
+altitude_m = 550e3
+inclination_deg = 51.6
+spacing_m = 1000.0         # along-track spacing between neighbours
+n_sats = 3
+perturbed = "Sat-2"        # middle satellite
+recovery_orbits = 2.15     # tf - t_delay; deliberately not a multiple of 0.5 (CW two-impulse singularity)
+
+[sweep]
+# In-plane disturbance direction: 0 = +radial, 90 = +along-track, 180 = -radial.
+theta_deg = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180]  # [CONFIRM] 0-180 incl. (old slide analysis stopped at 170)
+dv_mag_m_s = [0.05, 0.10, 0.15, 0.20]
+delay_orbits = [0.10, 0.25, 0.50, 0.75, 1.00]
+# Cases where the hit satellite is already inside a neighbour's keep-out at
+# t_delay are excluded from every metric (author's decision, 2026-11-29).
+exclude_start_in_koz = true
+
+[planner]                  # maps 1:1 onto cwsim.scp.ScpConfig
+dt = 90.0                  # burn-node spacing [s]
+dv_max = 1000.0            # per-burn limit [m/s] (effectively unconstrained)
+fuel_max = 1e6             # per-satellite budget [m/s] (effectively unconstrained)
+d_min = 200.0              # keep-out radius [m]
+n_sub = 6                  # keep-out samples per coast segment (every 15 s)
+collision_margin = 0.5     # pad on d_min [m]
+w_balance = 0.0            # weight on max per-satellite dv (Step 2 overrides)
+w_tf = 0.0
+w_slack = 1.0
+max_iters = 50
+tol = 1e-3
+burn_floor = 1e-5
+check_dt = 10.0            # fine post-check resolution [s]
+solver = "CLARABEL"
+polish_scp = false         # legacy (bug) behaviour kept for the reported results; see SUMMARY bug B3 [CONFIRM]
+
+[metrics]
+# A "collision" (KOZ violation) is min pairwise separation < d_min over the
+# recovery window [t_delay, tf]. Two samplings are reported:
+#   fine  - every planner.check_dt seconds (headline)          [CONFIRM]
+#   nodes - only at the burn nodes t_delay + k*dt (author's original wording)
+headline_koz = "fine"
+
+[step1]
+methods = ["cw", "convex", "scp_sat2", "scp_all", "scp_reslot"]
+# Re-run SCP + re-slotting with pruning off on every case and check that
+# branch and bound returns the same plan as brute force.
+verify_bnb_exhaustive = true
+# Old CSVs used for the reconciliation against the slide numbers.
+legacy_dir = "my_trade_studies/results"
+legacy_files = { lb = "sweep_convex_20261118_174829.csv", cw = "sweep_cw_20261118_174740.csv", fixed = "sweep_scp_convex_20261118_172439.csv", fixed_free = "sweep_scp_free_drift_20261118_170736.csv", swap = "sweep_scp_reslot_convex_20261118_192230.csv", swap_free = "sweep_scp_reslot_free_drift_20261118_173229.csv" }
+
+[step2]
+# Objective variants (ScpConfig weights). scp_sat2 is omitted: with only one
+# satellite burning, max per-satellite dv == total dv, so every objective is identical.
+methods = ["scp_all", "scp_reslot"]
+minmax_eps = 1e-3          # tie-break weight on total dv in "min-max"   [CONFIRM]
+hybrid_lambdas = [0.5, 1.0, 2.0]   # J = total + lambda * max            [CONFIRM]
+
+[step3]
+# Nonlinear validation of every Step 1 / Step 2 plan.
+j2 = true
+drag = true                # exponential atmosphere; adds a "j2_drag" model   [CONFIRM]
+rho0_kg_m3 = 5.0e-13       # density at 550 km (moderate solar activity)     [CONFIRM]
+scale_height_m = 60e3      #                                                  [CONFIRM]
+ballistic_m2_kg = 0.022    # Cd*A/m, identical for all satellites            [CONFIRM]
+rtol = 1e-12
+atol = 1e-8
+dense_dt_s = 1.0           # continuous-time separation check resolution
+# A plan "reaches its slot" if terminal errors are below these.             [CONFIRM]
+slot_tol_pos_m = 1.0
+slot_tol_vel_m_s = 1e-3
+# How CW states/burns map to the nonlinear world. "curvilinear" + "deputy": CW
+# coordinates are arc lengths and burns use the satellite's own local axes
+# (consistent with how the plans were built). "rectilinear" + "chief" is the
+# naive Hill-frame mapping, kept for comparison.
+relative_coords = "curvilinear"
+burn_frame = "deputy"
+
+[step4]
+truth_model = "j2"                 # nonlinear truth for the Monte Carlo (Step 3 models)
+# Extra truth models run as diagnostics (fewer runs): two-body isolates the cost
+# of navigation/execution errors from CW-vs-J2 model mismatch.
+diagnostic_truth_models = ["two_body"]
+diagnostic_n_runs = 20
+methods = ["convex", "scp_sat2", "scp_reslot"]
+modes = ["open", "closed"]
+n_cases = 30                       # stratified subset (delay x keep-out-binding), seeded
+n_runs = 50                        # Monte Carlo runs per case, method and mode (cut from 100 for compute, 2026-11-29)
+include_case = [30.0, 0.10, 0.50]  # always in the subset (worst fixed-slot premium)
+nav_sigma_pos_m = 1.0              # per axis, LVLH relative position, 1 sigma   [CONFIRM]
+nav_sigma_vel_m_s = 1.0e-3         # per axis, LVLH relative velocity, 1 sigma   [CONFIRM]
+exec_sigma_mag = 0.01              # burn magnitude error, 1 sigma (fraction)    [CONFIRM]
+exec_sigma_point_deg = 1.0         # pointing error per perpendicular axis, 1 sigma [CONFIRM]
+# Planner's terminal target: "reference" = the unperturbed slot propagated in the
+# truth model (where the slot actually is), or "cw" = the fixed CW slot.
+slot_target = "reference"
+max_resolves = 20                  # closed loop: cap on solves per run (then finish open loop)
+
+[step5]
+methods = ["convex", "scp_sat2", "scp_reslot"]
+alt_solvers = ["ECOS", "SCS"]      # compared against CLARABEL on the Step 4 case subset
+alt_skip = ["SCS:scp_reslot"]      # SCS takes up to ~5 min per hard re-slotting case: skipped
+# Onboard time budget                                                         [CONFIRM]
+#   initial plan: within budget_frac_of_delay x the reaction-delay window
+#   closed-loop re-solve: within budget_frac_of_node x one burn-node interval (dt)
+budget_frac_of_delay = 0.10
+budget_frac_of_node = 0.50
+# Approximate single-thread slowdown of target CPUs relative to the laptop    [CONFIRM]
+# (Geekbench-6-class single-core ratios; used only for a rough embedded estimate)
+slowdown = { "Raspberry Pi 5 (Cortex-A76)" = 4.5, "Raspberry Pi 4 (Cortex-A72)" = 12.0 }
+bench_cases = 12                   # representative cases exported for the Pi benchmark
+bench_repeats = 5

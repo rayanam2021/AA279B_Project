@@ -1,0 +1,5 @@
+case set,N,convex KOZ violations,CW KOZ violations,convex KOZ viol. / 360,free-drift SCP converged,re-slotted (% of N),"mean premium SCP fixed, binding [%]","mean premium SCP+reslot, binding [%]","median premium SCP fixed, binding [%]","median premium SCP+reslot, binding [%]"
+grid θ≤170 (360),360,168 (46.7%),144 (40.0%),46.7%,341,34.7%,818.9,765.4,11.7,3.7
+clear at t_delay (340),340,148 (43.5%),124 (36.5%),41.1%,321,32.6%,21.3,10.8,10.6,2.5
+clear during whole drift (336),336,145 (43.2%),122 (36.3%),40.3%,318,32.7%,21.2,10.8,10.6,2.1
+slide set: drift-clear and SCP ≤ 3× bound (333),333,142 (42.6%),119 (35.7%),39.4%,315,32.1%,16.5,7.6,10.6,2.0

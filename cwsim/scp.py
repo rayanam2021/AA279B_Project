@@ -13,12 +13,20 @@ grid node t_k = t_delay + k*dt, k = 0..N (burns are only allowed after the
 reaction delay), plus states x_i[k] in R^6.
 
 Objective (minimize):
-    J =   sum_i sum_k ||dv_i[k]||_2          total constellation delta-v
+    J =   w_sum * sum_i sum_k ||dv_i[k]||_2  total constellation delta-v
         + w_balance * max_i fuel_i           fuel balancing (mission life ends
                                              when the FIRST sat runs dry)
         + w_slack * sum(collision slack)     exact-penalty feasibility slack
         + w_tf * tf                          time-of-flight (applied in the
                                              outer search over tf candidates)
+
+max_i fuel_i enters in epigraph form (a scalar t with fuel_i <= t for every
+i), so every objective below is an SOCP:
+    sum      w_sum = 1, w_balance = 0    (default)
+    min-max  w_sum = eps, w_balance = 1  (eps > 0 small: a tie-break; with
+                                          eps = 0 the satellites below the max
+                                          are free to waste fuel)
+    hybrid   w_sum = 1, w_balance = lambda
 
 The sum-of-L2-norms term is a group-lasso: it naturally drives most dv_i[k]
 to exactly zero, so the solver *chooses* how many burns to use ("burn as many
@@ -54,7 +62,7 @@ decouples the satellites, so the keep-out-free cost of EVERY slot permutation
 follows exactly from an n x n matrix of single-satellite minimum-fuel
 transfers (one small SOCP each, same grid / burn limits as the SCP):
 
-    LB(sigma) = sum_i c[i, sigma(i)] + w_balance * max_i c[i, sigma(i)]
+    LB(sigma) = w_sum * sum_i c[i, sigma(i)] + w_balance * max_i c[i, sigma(i)]
                 + w_tf * tf
 
 Removing a constraint can only lower the optimum, so LB(sigma) is a lower
@@ -71,6 +79,7 @@ An infeasible keep-out-free transfer (dv_max / fuel_max) rules sigma out.
 from __future__ import annotations
 
 import itertools
+import time
 from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 
@@ -133,6 +142,7 @@ def _solve_convex_transfer(
     dv_max: float = np.inf,
     fuel_max: float = np.inf,
     solver: str = "CLARABEL",
+    stats: dict | None = None,
 ) -> tuple[np.ndarray | None, str]:
     """Minimum-fuel single-satellite CW transfer on the burn grid (no KOZ).
 
@@ -144,6 +154,7 @@ def _solve_convex_transfer(
     subject to ||dv_k|| <= dv_max and sum_k ||dv_k|| <= fuel_max.
 
     Returns (dv (3, n_steps + 1), status), or (None, status) on failure.
+    stats (optional) receives the solver-only time ("solver_time_s").
     """
     h = horizon / n_steps
     # Column block k maps dv_k (applied at t_k) to the final state.
@@ -164,6 +175,8 @@ def _solve_convex_transfer(
         prob.solve(solver=solver)
     except cp.SolverError as exc:
         return None, f"solver error: {exc}"
+    if stats is not None and getattr(prob, "solver_stats", None) is not None:
+        stats["solver_time_s"] = prob.solver_stats.solve_time
     if prob.status not in ("optimal", "optimal_inaccurate"):
         return None, prob.status
     return dv.value.copy(), prob.status
@@ -238,6 +251,7 @@ class ScpConfig:
     n_sub: int = 6              # keep-out samples per segment (every dt/n_sub)
     collision_margin: float = 0.5  # pad on d_min for inter-sample excursion [m]
     w_balance: float = 0.0      # weight on max per-sat fuel (balancing)
+    w_sum: float = 1.0          # weight on total fuel (eps + w_balance=1: min-max)
     w_tf: float = 0.0           # weight on tf [m/s per s] for the tf trade
     w_slack: float = 1.0        # exact-penalty weight on collision slack [1/m]
     max_iters: int = 50        # SCP iterations
@@ -245,6 +259,45 @@ class ScpConfig:
     burn_floor: float = 1e-5    # discard solved burns smaller than this [m/s]
     check_dt: float = 10.0      # resolution of the post-solve collision check
     solver: str = "CLARABEL"
+    # Bug fix (2026-11-29): SCP plans drop burns below burn_floor WITHOUT
+    # re-targeting, which leaves up to ~3 m terminal miss in CW. True applies
+    # the same least-norm polish the convex path uses. False = legacy behaviour.
+    polish_scp: bool = False
+    solver_opts: dict = field(default_factory=dict)  # options for the primary solver
+    # Retried in order when the subproblem solve raises or ends non-optimal:
+    # (solver, options). Clarabel's default static regularization (1e-8) hits
+    # NumericalError on badly scaled SCP subproblems (e.g. nonzero cross-track
+    # states with a strongly violated first KOZ linearization); 1e-7 fixes it.
+    retry: tuple = (("CLARABEL", {"static_regularization_constant": 1e-7}),
+                    ("SCS", {"eps_abs": 1e-6, "eps_rel": 1e-6, "max_iters": 50000,
+                             "time_limit_secs": 60}))
+
+
+def _solve_with_retry(prob, cfg: "ScpConfig", stats: dict | None) -> bool:
+    """Solve with cfg.solver, then each cfg.retry entry; True if optimal(_inaccurate).
+
+    stats["retries"] counts the fallback attempts used, stats["solver_used"]
+    records the solver that succeeded last."""
+    attempts = [(cfg.solver, dict(cfg.solver_opts))] + list(cfg.retry)
+    for k, (solver, opts) in enumerate(attempts):
+        try:
+            prob.solve(solver=solver, **opts)
+        except cp.SolverError as exc:
+            if stats is not None:
+                stats["failure"] = f"solver_error({solver}): {exc}"[:200]
+            continue
+        if prob.status in ("optimal", "optimal_inaccurate"):
+            if stats is not None:
+                st = getattr(prob, "solver_stats", None)
+                if st is not None and st.solve_time is not None:
+                    stats.setdefault("solver_times_s", []).append(float(st.solve_time))
+                stats["retries"] = stats.get("retries", 0) + k
+                stats["solver_used"] = solver
+                stats.pop("failure", None)
+            return True
+        if stats is not None:
+            stats["failure"] = f"status_{prob.status}({solver})"
+    return False
 
 
 @dataclass
@@ -257,7 +310,7 @@ class RecoveryPlan:
     per_sat_dv: dict[str, float]
     tf: float
     t_delay: float
-    objective: float                  # total_dv + w_balance*max per-sat dv
+    objective: float                  # w_sum*total_dv + w_balance*max per-sat dv
                                       # + w_tf*tf + w_slack*slack_max
     min_separation: float             # fine-grid min pairwise distance [m]
     slack_max: float                  # residual linearized violation [m]
@@ -268,6 +321,9 @@ class RecoveryPlan:
     # min pairwise distance for t >= t_delay, i.e. the part the planner
     # controls (the delay coast is the same for every plan) [m]
     min_sep_recovery: float = np.inf
+    # Branch-and-bound / timing log filled by plan_recovery (empty for the
+    # closed-form baselines). Keys: see plan_recovery's docstring.
+    search: dict = field(default_factory=dict)
 
     def summary(self) -> str:
         per_sat = ", ".join(
@@ -352,13 +408,14 @@ def _assignment_lower_bound(
     SCP objective.
 
     Without the keep-out the satellites decouple, and the objective
-    sum_i f_i + w_balance * max_i f_i is nondecreasing in every f_i, so each
+    w_sum * sum_i f_i + w_balance * max_i f_i is nondecreasing in every f_i
+    (for w_sum, w_balance >= 0), so each
     satellite flying its own minimum-fuel transfer is jointly optimal.
     """
     c = np.array([cost[i, s] for i, s in enumerate(perm)])
     if not np.all(np.isfinite(c)):
         return np.inf
-    return float(c.sum() + cfg.w_balance * c.max() + cfg.w_tf * tf)
+    return float(cfg.w_sum * c.sum() + cfg.w_balance * c.max() + cfg.w_tf * tf)
 
 
 def _solve_fixed_assignment(
@@ -371,6 +428,7 @@ def _solve_fixed_assignment(
     initial_guess: InitialGuess = ballistic_guess,
     collision_avoidance: bool = True,
     active: list[bool] | None = None,
+    stats: dict | None = None,
 ) -> tuple[list[np.ndarray], float, float, int, bool] | None:
     """SCP solve for one slot assignment over [0, horizon] after the delay.
 
@@ -381,9 +439,14 @@ def _solve_fixed_assignment(
         burns fixed to zero and no terminal-slot constraint (it just coasts),
         but still takes part in the keep-out constraints. None = all active.
 
+    stats : optional dict; per-iteration wall-clock times [s] are appended
+        to stats["iter_times_s"] and a failure reason to stats["failure"].
+
     Returns (dv arrays [(3, N+1) per sat], total_dv, slack_max, iters,
     converged), or None if the convex subproblem fails.
     """
+    if stats is not None:
+        stats.setdefault("iter_times_s", [])
     n_sat = len(x_delay)
     active = [True] * n_sat if active is None else list(active)
     n_steps = max(2, int(round(horizon / cfg.dt)))
@@ -447,7 +510,7 @@ def _solve_fixed_assignment(
         fuels.append(fuel_i)
 
     obj = cp.Minimize(
-        cp.sum(cp.hstack(fuels))
+        cfg.w_sum * cp.sum(cp.hstack(fuels))
         + cfg.w_balance * fuel_cap
         + cfg.w_slack * cp.sum(slack)
     )
@@ -482,11 +545,11 @@ def _solve_fixed_assignment(
     for it in range(cfg.max_iters):
         koz = koz_constraints(ref) if collision_avoidance else []
         prob = cp.Problem(obj, constraints + koz)
-        try:
-            prob.solve(solver=cfg.solver)
-        except cp.SolverError:
-            return None
-        if prob.status not in ("optimal", "optimal_inaccurate"):
+        t_iter = time.perf_counter()
+        ok = _solve_with_retry(prob, cfg, stats)
+        if stats is not None:
+            stats["iter_times_s"].append(time.perf_counter() - t_iter)
+        if not ok:
             return None
 
         total = float(sum(np.linalg.norm(dv[i].value, axis=0).sum()
@@ -559,6 +622,7 @@ def _finalize_plan(
     iters: int,
     converged: bool,
     polish: bool = False,
+    slots: list[np.ndarray] | None = None,
 ) -> RecoveryPlan:
     """Extract discrete burns from the node grid, then score the plan.
 
@@ -573,7 +637,9 @@ def _finalize_plan(
         n = chief.mean_motion
         x_delay = _states_at_delay(n, satellites, t_delay)
         dv_arrays = [
-            _polish_burns(n, x_delay[i], satellites[assignment[i]].x0,
+            _polish_burns(n, x_delay[i],
+                          (slots[assignment[i]] if slots is not None
+                           else satellites[assignment[i]].x0),
                           dv_arrays[i], tf - t_delay, cfg.burn_floor)
             for i in range(len(satellites))
         ]
@@ -639,7 +705,7 @@ def _score_burns(
 
     # Same terms the SCP minimizes (fuel + balancing + slack penalty), plus
     # the tf weight, so plans from different assignments / tf compare fairly.
-    objective = (total_dv
+    objective = (cfg.w_sum * total_dv
                  + cfg.w_balance * max(per_sat_dv.values(), default=0.0)
                  + cfg.w_tf * tf
                  + cfg.w_slack * slack_max)
@@ -678,6 +744,7 @@ def plan_recovery(
     collision_avoidance: bool = True,
     controlled: Collection[str] | None = None,
     prune: bool = True,
+    slots: list[np.ndarray] | None = None,
 ) -> RecoveryPlan:
     """Plan the minimum-cost multi-satellite recovery via SCP.
 
@@ -716,14 +783,33 @@ def plan_recovery(
         and stop once no remaining lower bound can beat the best
         keep-out-compliant plan. False solves the SCP for every allowed
         assignment, e.g. to check the pruning.
+    slots : terminal target state of each slot (default: each satellite's
+        x0, i.e. its initial equilibrium). Used for re-planning from an
+        estimated state, where x0 is the current state and the slots differ.
 
     Plans are ranked keep-out-compliant first (min_sep_recovery >= d_min;
     ignored with collision_avoidance=False), then by objective.
+
+    The returned plan's `search` dict logs the branch and bound:
+        n_assignments    allowed slot permutations (the brute-force count)
+        n_bounded        assignments with a finite keep-out-free bound
+        n_explored       assignments evaluated (keep-out-free check or SCP)
+        n_scp_solves     assignments that needed the full SCP
+        n_koz_free_exact assignments whose keep-out-free optimum was safe
+        n_pruned         assignments never evaluated thanks to the bound
+        n_failed         SCP solves that failed (solver error / infeasible)
+        t_bound_s        time for the keep-out-free cost matrix [s]
+        t_total_s        wall-clock time of plan_recovery [s]
+        scp_iter_times_s per-iteration solve times of every SCP run [s]
+        scp_iters        SCP iterations per SCP run
+        failures         failure reasons of failed SCP runs
     """
+    t_start = time.perf_counter()
     cfg = config or ScpConfig()
     n = chief_orbit.mean_motion
     n_sat = len(satellites)
-    slots = [sat.x0.copy() for sat in satellites]
+    slots = ([np.asarray(x, dtype=float).copy() for x in slots] if slots is not None
+             else [sat.x0.copy() for sat in satellites])
     names = [sat.name for sat in satellites]
     if controlled is None:
         active = [True] * n_sat
@@ -746,6 +832,7 @@ def plan_recovery(
     # increasing order across all tf candidates.
     candidates: list[tuple[float, int, tuple[int, ...]]] = []
     koz_free: list[dict[tuple[int, int], np.ndarray]] = []
+    t_bound = time.perf_counter()
     for t_idx, tf_c in enumerate(tf_candidates):
         horizon = tf_c - t_delay
         if horizon <= 0:
@@ -762,6 +849,13 @@ def plan_recovery(
                 print(f"  tf={tf_c / 60:.1f} min, assignment {perm}: "
                       "keep-out-free transfer infeasible, skipped")
     candidates.sort(key=lambda c: c[0])
+    search = dict(
+        n_assignments=len(perms) * len(tf_candidates),
+        n_bounded=len(candidates), n_explored=0, n_scp_solves=0,
+        n_koz_free_exact=0, n_pruned=0, n_failed=0,
+        t_bound_s=time.perf_counter() - t_bound,
+        scp_iter_times_s=[], scp_iters=[], failures=[],
+    )
 
     def safe(plan: RecoveryPlan) -> bool:
         return not collision_avoidance or plan.min_sep_recovery >= cfg.d_min
@@ -771,9 +865,10 @@ def plan_recovery(
 
     d_req = cfg.d_min + cfg.collision_margin
     best: RecoveryPlan | None = None
-    for lb, t_idx, perm in candidates:
+    for c_idx, (lb, t_idx, perm) in enumerate(candidates):
         tf_c = tf_candidates[t_idx]
         if prune and best is not None and safe(best) and lb >= best.objective:
+            search["n_pruned"] = len(candidates) - c_idx
             if verbose:
                 print(f"  pruned the rest: lower bound {lb:.4f} >= best "
                       f"objective {best.objective:.4f}")
@@ -782,6 +877,7 @@ def plan_recovery(
             print(f"  tf={tf_c / 60:.1f} min, assignment {perm} "
                   f"(lower bound {lb:.4f}):")
 
+        search["n_explored"] += 1
         plan = None
         if prune:
             # The keep-out-free optimum is exact if it already clears the
@@ -790,20 +886,29 @@ def plan_recovery(
                 chief_orbit, satellites,
                 [koz_free[t_idx][i, perm[i]] for i in range(n_sat)],
                 perm, t_delay, tf_c, cfg, slack_max=0.0, iters=1,
-                converged=True, polish=True,
+                converged=True, polish=True, slots=slots,
             )
             if not collision_avoidance or free.min_sep_recovery >= d_req:
                 plan = free
+                search["n_koz_free_exact"] += 1
                 if verbose:
                     print("    keep-out inactive: keep-out-free optimum is "
                           "exact, SCP skipped")
         if plan is None:
+            run_stats: dict = {}
+            search["n_scp_solves"] += 1
             res = _solve_fixed_assignment(
                 n, x_delay, [slots[perm[i]] for i in range(n_sat)],
                 tf_c - t_delay, cfg, verbose, initial_guess,
-                collision_avoidance, active,
+                collision_avoidance, active, stats=run_stats,
             )
+            search["scp_iter_times_s"] += run_stats.get("iter_times_s", [])
+            search.setdefault("scp_solver_times_s", []).extend(run_stats.get("solver_times_s", []))
+            search["solver_retries"] = search.get("solver_retries", 0) + run_stats.get("retries", 0)
+            search["scp_iters"].append(len(run_stats.get("iter_times_s", [])))
             if res is None:
+                search["n_failed"] += 1
+                search["failures"].append(run_stats.get("failure", "unknown"))
                 if verbose:
                     print("    solver failed / infeasible")
                 continue
@@ -811,7 +916,7 @@ def plan_recovery(
             plan = _finalize_plan(
                 chief_orbit, satellites, dv_arrays, perm, t_delay, tf_c,
                 cfg, slack_max, iters, converged,
-                polish=not collision_avoidance,
+                polish=(not collision_avoidance) or cfg.polish_scp, slots=slots,
             )
         if verbose:
             print(f"    -> {plan.summary()}")
@@ -819,6 +924,8 @@ def plan_recovery(
             best = plan
     if best is None:
         raise RuntimeError("SCP failed for every assignment / tf candidate")
+    search["t_total_s"] = time.perf_counter() - t_start
+    best.search = search
     return best
 
 

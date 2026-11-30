@@ -2,10 +2,16 @@
 
 Every (theta, dv, delay) case from configurable_scp_sweep.py is planned with the
 chosen method, and each moving satellite's relative trajectory is drawn in the
-radial / along-track plane as a thin, semi-transparent line. A trajectory that
+radial / along-track plane as a thin, semi-transparent line, colored by
+satellite (Sat-1 blue, Sat-2 green, Sat-3 magenta). A trajectory that
 ever enters another satellite's keep-out zone (closer than CONFIG.d_min) is
 drawn in red along its whole length. The keep-out circles and the formation
 slots are drawn on top.
+
+Cases whose uncontrolled drift already brings two satellites inside a keep-out
+zone (at any time in [0, t_delay], so passing through or ending inside) are
+left out by default: no planner can avoid those. This is the 'any' rule of
+keepout_filter_check.py. Pass --include-drift-koz to plot them anyway.
 
 The figure is sized 16:9 with large black fonts, a white background and a short
 title (the planner's slide name) so it drops straight onto a slide.
@@ -37,7 +43,9 @@ from configurable_scp_sweep import (
 )
 
 # ------------------------------- style -------------------------------
-TRAJ_COLOR = "#2a78d6"      # nominal trajectory
+# Nominal trajectories are colored by satellite, matching the notebook figures.
+SAT_COLORS = {"Sat-1": "#2a78d6", "Sat-2": "#1baf7a", "Sat-3": "#d6408a"}
+TRAJ_COLOR = "#2a78d6"      # fallback for any other satellite name
 KOZ_COLOR = "#d62728"       # trajectory that enters a keep-out zone at any point
 SAT_COLOR = "black"
 GRID = "#e1e0d9"            # light warm grey, as in the notebook slide figures
@@ -115,13 +123,25 @@ def axis_limits(boxes: np.ndarray, slots: dict, quantile: float):
     return (t_lo - mt, t_hi + mt), (r_lo - mr, r_hi + mr)
 
 
+def drift_min_separation(r: dict) -> float:
+    """Closest RT-plane distance between any two satellites over [0, t_delay] [m]."""
+    drift = r["times"] <= r["t_delay"] + 1e-9
+    xy = [traj[drift] for traj in r["rt"].values()]
+    return min(float(np.linalg.norm(a - b, axis=1).min())
+               for a, b in itertools.combinations(xy, 2))
+
+
 def plot(results: list[dict], method: str, out: Path, recovery_only: bool, title: str | None,
-         quantile: float = 0.99, xlim=None, ylim=None):
+         quantile: float = 0.99, xlim=None, ylim=None, include_drift_koz: bool = False):
     d_min = CONFIG.d_min
     ok = [r for r in results if r["status"] == "ok"]
     slots = results[0]["slots"]
+    n_drift_koz = 0
+    if not include_drift_koz:
+        clear = [r for r in ok if drift_min_separation(r) >= d_min]
+        n_drift_koz, ok = len(ok) - len(clear), clear
 
-    nominal, violating, boxes = [], [], []
+    nominal, violating, boxes = {}, [], []  # nominal: satellite name -> lines
     n_cases_koz = 0
     for r in ok:
         keep = r["times"] >= r["t_delay"] if recovery_only else np.ones(len(r["times"]), bool)
@@ -136,12 +156,20 @@ def plot(results: list[dict], method: str, out: Path, recovery_only: bool, title
             case_hit |= inside.any()
             tr = xy[:, ::-1] / 1e3  # plot along-track on x, radial on y, in km
             boxes.append([tr[:, 0].min(), tr[:, 0].max(), tr[:, 1].min(), tr[:, 1].max()])
-            (violating if inside.any() else nominal).append(tr)
+            if inside.any():
+                violating.append(tr)
+            else:
+                nominal.setdefault(name, []).append(tr)
         n_cases_koz += case_hit
 
     fig, ax = plt.subplots(figsize=(13.33, 7.5), layout="constrained")
-    ax.add_collection(LineCollection(nominal, colors=TRAJ_COLOR, alpha=TRAJ_ALPHA,
-                                     linewidths=TRAJ_LW, zorder=2))
+    # Most-populated satellite (the perturbed one) first and faint; the rarer
+    # neighbour paths go on top, more opaque, so they don't get lost.
+    by_count = sorted(nominal, key=lambda k: -len(nominal[k]))
+    for i, name in enumerate(by_count):
+        alpha, lw = (TRAJ_ALPHA, TRAJ_LW) if i == 0 else (KOZ_ALPHA, KOZ_LW)
+        ax.add_collection(LineCollection(nominal[name], colors=SAT_COLORS.get(name, TRAJ_COLOR),
+                                         alpha=alpha, linewidths=lw, zorder=2 + 0.1 * i))
     ax.add_collection(LineCollection(violating, colors=KOZ_COLOR, alpha=KOZ_ALPHA,
                                      linewidths=KOZ_LW, zorder=3))
 
@@ -158,14 +186,18 @@ def plot(results: list[dict], method: str, out: Path, recovery_only: bool, title
                     textcoords="offset points", ha="center", va="bottom", zorder=6,
                     bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="none", alpha=0.85))
 
-    handles = [
-        Line2D([], [], color=TRAJ_COLOR, lw=3, label="Trajectory"),
-        Line2D([], [], color=KOZ_COLOR, lw=3, label="Enters Keep-Out Zone"),
+    handles = [Line2D([], [], color=SAT_COLORS.get(name, TRAJ_COLOR), lw=3, label=name)
+               for name in sorted(nominal)]
+    n_sat_handles = len(handles)
+    handles += [
         Line2D([], [], color=SAT_COLOR, ls="none", marker="s", ms=12, mfc="white",
                mew=2.0, label="Slot"),
         Circle((0, 0), 1, facecolor=GRID, edgecolor=SAT_COLOR, linewidth=1.5,
                linestyle=(0, (4, 3)), label="Keep-Out Zone"),
     ]
+    if violating:  # only list the red class when the plot has some
+        handles.insert(n_sat_handles,
+                       Line2D([], [], color=KOZ_COLOR, lw=3, label="Enters Keep-Out Zone"))
     # Legend below the axes, placed before the axes box is measured below.
     fig.legend(handles=handles, loc="outside lower center", ncol=len(handles),
                frameon=False)
@@ -200,6 +232,8 @@ def plot(results: list[dict], method: str, out: Path, recovery_only: bool, title
     ax.set_title(title)
 
     fig.savefig(out, dpi=200)
+    if n_drift_koz:
+        print(f"{n_drift_koz} cases left out: the drift enters a keep-out zone before t_delay")
     print(f"{len(ok)}/{len(results)} cases plotted, {n_cases_koz} enter a keep-out zone -> {out}")
     if n_out:
         print(f"{n_out} trajector{'y extends' if n_out == 1 else 'ies extend'} beyond the frame")
@@ -215,6 +249,8 @@ def main():
     parser.add_argument("--cache", type=Path, help="re-plot trajectories from an earlier .pkl")
     parser.add_argument("--recovery-only", action="store_true",
                         help="draw only t >= t_delay (skip the uncontrolled drift)")
+    parser.add_argument("--include-drift-koz", action="store_true",
+                        help="also plot cases whose drift enters a keep-out zone before t_delay")
     parser.add_argument("--title", help="figure title ('' for none)")
     parser.add_argument("--quantile", type=float, default=0.99,
                         help="auto-frame so this fraction of trajectories fits on each edge")
@@ -243,7 +279,8 @@ def main():
                 print(f"theta={r['theta_deg']} dv={r['dv_mag']} delay={r['delay_orbits']}: {r['error']}")
 
     out = args.out or Path(f"{stem}{'_recovery' if args.recovery_only else ''}.png")
-    plot(results, method, out, args.recovery_only, args.title, args.quantile, args.xlim, args.ylim)
+    plot(results, method, out, args.recovery_only, args.title, args.quantile, args.xlim, args.ylim,
+         args.include_drift_koz)
 
 
 if __name__ == "__main__":

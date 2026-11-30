@@ -1,0 +1,4 @@
+method,cases,failed,converged_pct,scp_runs_mean,iters_per_case_mean,iters_per_run_median,iters_per_run_max,hit_max_iters,solver_retries,failed_scp_runs
+Convex (no KOZ),360,0,100.0,0.0,0.0,,0,0,0,0
+"SCP, fixed slots, Sat-2 burns",360,0,100.0,0.4111111111111111,1.3777777777777778,2.0,15,0,0,0
+SCP + re-slotting,360,0,100.0,0.46944444444444444,1.6611111111111112,2.0,15,0,0,0

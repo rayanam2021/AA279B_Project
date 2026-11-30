@@ -26,6 +26,7 @@ table, the warm-start rows ("free-drift start ...") use all free-drift plans.
 Run:
     .venv/bin/python my_trade_studies/keepout_filter_check.py
     .venv/bin/python my_trade_studies/keepout_filter_check.py --margin 2.0 --json out.json
+    .venv/bin/python my_trade_studies/keepout_filter_check.py --fine-check   # + 1 s keep-out re-check (slow)
 """
 import argparse
 import itertools
@@ -109,6 +110,50 @@ def best_of_starts(A: dict) -> dict:
                 swap_from_free=swap_from_free & ~fixed_wins, fixed_beats_swap=fixed_wins)
 
 
+def fine_keepout_check(A: dict, valid: np.ndarray, within: float, dt: float) -> None:
+    """Re-plan the convex-start plans that ride the keep-out and re-check them finely.
+
+    The sweeps record the closest approach from a check_dt (10 s) post-check,
+    which could miss a brief dip below d_min between samples. For every
+    convex-start fixed / swap plan whose recorded closest approach is within
+    `within` m of d_min, re-plan it with the sweep's settings (same CONFIG,
+    convex start), confirm the delta-v matches the CSV, and re-propagate the
+    burns every `dt` s over [t_delay, tf].
+    """
+    from configurable_scp_sweep import PERTURBED
+    from cwsim.scp import convex_guess, plan_recovery
+    keys, d_min = A["keys"], CONFIG.d_min
+    print(f"\nFine keep-out check: plans within {within:g} m of {d_min:g} m in the {CONFIG.check_dt:g} s "
+          f"post-check, re-propagated every {dt:g} s")
+    for label, reslot in (("fixed", False), ("swap", True)):
+        s = A["S"][label]
+        sep = s.num("min_sep_recovery")
+        idx = np.flatnonzero(valid & (sep < d_min + within))
+        worst, worst_case, n_below, n_mismatch = np.inf, None, 0, 0
+        for i in idx:
+            chief, sats, td, tf = build_case(*keys[i])
+            plan = plan_recovery(chief, sats, td, tf, CONFIG, allow_reslot=reslot,
+                                 initial_guess=convex_guess,
+                                 controlled=None if reslot else [PERTURBED])
+            n_mismatch += abs(plan.total_dv - s.num("total_dv")[i]) > 1e-3
+            t = np.arange(td, tf + dt / 2, dt)
+            pos = [propagate_cw_with_impulses(sat.x0, chief.mean_motion, t,
+                                              list(sat.impulses) + plan.burns[sat.name])[:, :3]
+                   for sat in sats]
+            fine = np.min([np.linalg.norm(pos[a] - pos[b], axis=1)
+                           for a, b in itertools.combinations(range(len(sats)), 2)])
+            n_below += fine < d_min
+            if fine < worst:
+                worst, worst_case = fine, keys[i]
+        if len(idx):
+            th, mag, dl = worst_case
+            print(f"  {label:6s} {len(idx):3d} plans checked: {n_below} dip below {d_min:g} m; closest "
+                  f"{worst:.3f} m (θ={th:g}, {mag:g} m/s, {dl:g} orbit); "
+                  f"{n_mismatch} re-plans differ from the CSV by > 1 mm/s")
+        else:
+            print(f"  {label:6s} no plans within {within:g} m")
+
+
 def headline_stats(A: dict, valid: np.ndarray, rate: np.ndarray, best: dict | None = None) -> dict:
     """The headline numbers over the cases in `valid`.
 
@@ -178,6 +223,11 @@ def main():
     parser.add_argument("--max-ratio", type=float, default=3.0,
                         help="last column: drop cases whose convex-start fixed or swap plan "
                              "costs more than this many times the lower bound")
+    parser.add_argument("--fine-check", type=float, metavar="M", nargs="?", const=2.0,
+                        help="re-plan convex-start plans whose closest approach is within M m "
+                             "(default 2) of the keep-out and re-check every --fine-dt s (slow)")
+    parser.add_argument("--fine-dt", type=float, default=1.0,
+                        help="time step [s] for --fine-check")
     parser.add_argument("--json", type=Path, help="also write the results to this JSON file")
     args = parser.parse_args()
 
@@ -226,6 +276,13 @@ def main():
                      f"{np.nanmax(s.num('total_dv')[broken]):.1f} m/s, converged "
                      f"{np.sum(broken & s.flag('converged'))}/{broken.sum()}")
         print(line)
+    huge = v & (S["fixed_free"].num("max_burn_dv") > 10)
+    if huge.any():
+        print(f"  note: {huge.sum()} free-drift fixed-slot plans use single burns > 10 m/s "
+              f"(up to {np.nanmax(S['fixed_free'].num('max_burn_dv')[huge]):.0f} m/s); at those speeds "
+              f"a {CONFIG.check_dt:g} s post-check can't vouch for their keep-out either way")
+    if args.fine_check is not None:
+        fine_keepout_check(A, v, args.fine_check, args.fine_dt)
     best = best_of_starts(A)
     print("\nBest of both SCP starts (cases clear at t_delay):")
     print(f"  free-drift start gives a fixed-slot plan >{100 * REL_TOL:g}% cheaper in "

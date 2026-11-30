@@ -1,0 +1,18 @@
+{
+  "scp_all": {
+    "cases": 360,
+    "cases_max_reduced_1pct": 136,
+    "median_max_reduction_pct_changed": 9.979258341360758,
+    "median_total_increase_pct_changed": 85.54534011810665,
+    "worst_max_sum": 0.399669795143785,
+    "worst_max_minmax": 0.399669795143785
+  },
+  "scp_reslot": {
+    "cases": 360,
+    "cases_max_reduced_1pct": 139,
+    "median_max_reduction_pct_changed": 16.582612562043973,
+    "median_total_increase_pct_changed": 21.30127970758209,
+    "worst_max_sum": 0.399669795143785,
+    "worst_max_minmax": 0.3416518177895591
+  }
+}

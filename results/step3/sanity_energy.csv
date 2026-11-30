@@ -1,0 +1,4 @@
+model,rel_energy_drift,conserved_expected
+two_body,3.2680547756446026e-12,True
+j2,3.209425065420201e-12,True
+j2_drag,1.5706779202784708e-06,False

@@ -1,0 +1,372 @@
+{
+  "n_cases": 360,
+  "n_valid": 340,
+  "n_start_in_keepout": 20,
+  "n_binding": 148,
+  "n_swaps": 111,
+  "swap_assignments": [
+    "1-0-2"
+  ],
+  "swap_window": {
+    "drift_at_delay_spacings": [
+      0.75,
+      2.0
+    ],
+    "big_savers": 77,
+    "big_savers_inside": 50,
+    "binding_share_inside": 0.873,
+    "binding_share_outside": 0.32,
+    "median_saving_pct_binding_inside": 9.4,
+    "median_saving_pct_binding_outside": 1.4
+  },
+  "next_orbit_reach_below_one_spacing": {
+    "note": "hit satellite left to coast for one more orbit after the delay never gets one spacing from its slot",
+    "n_cases": 109,
+    "n_binding": 3,
+    "n_swapped": 0
+  },
+  "n_swap_below_lower_bound": 0,
+  "n_fixed_below_lower_bound": 0,
+  "n_not_binding": 192,
+  "n_not_binding_swapped": 0,
+  "median_fixed_premium_pct_binding": 10.61,
+  "median_swap_premium_pct_binding": 2.54,
+  "median_premium_recovered_pct": 64.8,
+  "n_swap_saves_over_half_pct": 103,
+  "best_saving": {
+    "case": {
+      "theta_deg": 30.0,
+      "dv_mag": 0.1,
+      "delay_orbits": 0.5
+    },
+    "fixed_m_s": 0.3919,
+    "swap_m_s": 0.2349,
+    "saving_pct": 40.1
+  },
+  "n_swaps_single_convex_solve": 99,
+  "n_fixed_needing_scp_binding": 148,
+  "safe_fraction": {
+    "fixed": 1.0,
+    "swap": 1.0,
+    "two_impulse": 0.635,
+    "lower_bound": 0.565
+  },
+  "two_impulse_unsafe": 124,
+  "two_impulse_cost_over_bound_median": 2.76,
+  "free_drift_fixed": {
+    "n_worse_than_convex_start_1pct": 110,
+    "n_better_than_convex_start_1pct": 4,
+    "worst_m_s": 161.24,
+    "worst_over_bound": 1705.8,
+    "n_failed": 1,
+    "safe_fraction": 0.985
+  },
+  "free_drift_swap": {
+    "n_worse_than_convex_start_1pct": 30,
+    "worst_over_convex_start": 2.24,
+    "n_failed": 0
+  },
+  "premium_by_delay": {
+    "0.1": {
+      "n_binding": 15,
+      "fixed_premium_pct": {
+        "q25": 1.52,
+        "median": 3.92,
+        "q75": 11.04
+      },
+      "swap_premium_pct": {
+        "q25": 1.53,
+        "median": 3.92,
+        "q75": 10.17
+      }
+    },
+    "0.25": {
+      "n_binding": 37,
+      "fixed_premium_pct": {
+        "q25": 5.0,
+        "median": 7.94,
+        "q75": 19.26
+      },
+      "swap_premium_pct": {
+        "q25": 4.17,
+        "median": 5.43,
+        "q75": 8.56
+      }
+    },
+    "0.5": {
+      "n_binding": 38,
+      "fixed_premium_pct": {
+        "q25": 3.22,
+        "median": 11.63,
+        "q75": 17.43
+      },
+      "swap_premium_pct": {
+        "q25": 1.13,
+        "median": 1.9,
+        "q75": 3.59
+      }
+    },
+    "0.75": {
+      "n_binding": 32,
+      "fixed_premium_pct": {
+        "q25": 10.25,
+        "median": 13.46,
+        "q75": 32.27
+      },
+      "swap_premium_pct": {
+        "q25": 0.14,
+        "median": 0.34,
+        "q75": 15.08
+      }
+    },
+    "1": {
+      "n_binding": 26,
+      "fixed_premium_pct": {
+        "q25": 6.9,
+        "median": 10.45,
+        "q75": 12.97
+      },
+      "swap_premium_pct": {
+        "q25": 0.06,
+        "median": 0.37,
+        "q75": 4.27
+      }
+    }
+  },
+  "neighbour_share_of_dv_in_swaps_median_pct": 29.4,
+  "largest_single_sat_fuel_in_swap_cases": {
+    "swap_median_m_s": 0.1398,
+    "fixed_median_m_s": 0.2171,
+    "reduction_pct": 35.6
+  },
+  "runtime": {
+    "fixed": {
+      "median_s": 0.045,
+      "p95_s": 2.85
+    },
+    "swap": {
+      "median_s": 0.102,
+      "p95_s": 7.49
+    },
+    "fixed_free": {
+      "median_s": 0.043,
+      "p95_s": 17.62
+    },
+    "swap_free": {
+      "median_s": 0.129,
+      "p95_s": 29.29
+    },
+    "lb": {
+      "median_s": 0.038,
+      "p95_s": 0.08
+    },
+    "cw": {
+      "median_s": 0.028,
+      "p95_s": 0.04
+    }
+  },
+  "close_approach_during_delay_fraction": {
+    "0.1": 0.0,
+    "0.25": 0.0,
+    "0.5": 0.028,
+    "0.75": 0.097,
+    "1": 0.208
+  },
+  "inputs": {
+    "lb": "sweep_convex_20261118_174829.csv",
+    "cw": "sweep_cw_20261118_174740.csv",
+    "fixed": "sweep_scp_convex_20261118_172439.csv",
+    "fixed_free": "sweep_scp_free_drift_20261118_170736.csv",
+    "swap": "sweep_scp_reslot_convex_20261118_160804.csv",
+    "swap_free": "sweep_scp_reslot_free_drift_20261118_173229.csv"
+  },
+  "notes": [],
+  "example_case_replan": {
+    "fixed": {
+      "replanned": 0.3919,
+      "csv": 0.3919,
+      "ok": true
+    },
+    "swap": {
+      "replanned": 0.2349,
+      "csv": 0.2349,
+      "ok": true
+    }
+  },
+  "sanity_checks": [
+    {
+      "check": "valid cases",
+      "expected": 340,
+      "actual": 340,
+      "ok": true
+    },
+    {
+      "check": "keep-out binds",
+      "expected": 148,
+      "actual": 148,
+      "ok": true
+    },
+    {
+      "check": "swaps chosen",
+      "expected": 111,
+      "actual": 111,
+      "ok": true
+    },
+    {
+      "check": "swap assignments",
+      "expected": [
+        "1-0-2"
+      ],
+      "actual": [
+        "1-0-2"
+      ],
+      "ok": true
+    },
+    {
+      "check": "swap plans below lower bound",
+      "expected": 0,
+      "actual": 0,
+      "ok": true
+    },
+    {
+      "check": "median fixed premium, binding [%]",
+      "expected": 10.6,
+      "actual": 10.61,
+      "ok": true
+    },
+    {
+      "check": "median swap premium, binding [%]",
+      "expected": 2.5,
+      "actual": 2.54,
+      "ok": true
+    },
+    {
+      "check": "median premium recovered by swaps [%]",
+      "expected": 65,
+      "actual": 64.8,
+      "ok": true
+    },
+    {
+      "check": "best-saving case",
+      "expected": [
+        30.0,
+        0.1,
+        0.5
+      ],
+      "actual": [
+        30.0,
+        0.1,
+        0.5
+      ],
+      "ok": true
+    },
+    {
+      "check": "best-saving fixed [m/s]",
+      "expected": 0.392,
+      "actual": 0.3919,
+      "ok": true
+    },
+    {
+      "check": "best-saving swap [m/s]",
+      "expected": 0.235,
+      "actual": 0.2349,
+      "ok": true
+    },
+    {
+      "check": "swaps solved by one convex problem",
+      "expected": 99,
+      "actual": 99,
+      "ok": true
+    },
+    {
+      "check": "two-impulse unsafe",
+      "expected": 124,
+      "actual": 124,
+      "ok": true
+    },
+    {
+      "check": "two-impulse cost / bound, median",
+      "expected": 2.76,
+      "actual": 2.76,
+      "ok": true
+    },
+    {
+      "check": "free-drift fixed: >1% worse than convex",
+      "expected": 110,
+      "actual": 110,
+      "ok": true
+    },
+    {
+      "check": "free-drift fixed: worst [m/s]",
+      "expected": 161,
+      "actual": 161.24,
+      "ok": true
+    },
+    {
+      "check": "free-drift fixed: failures",
+      "expected": 1,
+      "actual": 1,
+      "ok": true
+    },
+    {
+      "check": "delay 0.1: median fixed premium [%]",
+      "expected": 3.9,
+      "actual": 3.92,
+      "ok": true
+    },
+    {
+      "check": "delay 0.1: median swap premium [%]",
+      "expected": 3.9,
+      "actual": 3.92,
+      "ok": true
+    },
+    {
+      "check": "delay 0.25: median fixed premium [%]",
+      "expected": 7.9,
+      "actual": 7.94,
+      "ok": true
+    },
+    {
+      "check": "delay 0.25: median swap premium [%]",
+      "expected": 5.4,
+      "actual": 5.43,
+      "ok": true
+    },
+    {
+      "check": "delay 0.5: median fixed premium [%]",
+      "expected": 11.6,
+      "actual": 11.63,
+      "ok": true
+    },
+    {
+      "check": "delay 0.5: median swap premium [%]",
+      "expected": 1.9,
+      "actual": 1.9,
+      "ok": true
+    },
+    {
+      "check": "delay 0.75: median fixed premium [%]",
+      "expected": 13.5,
+      "actual": 13.46,
+      "ok": true
+    },
+    {
+      "check": "delay 0.75: median swap premium [%]",
+      "expected": 0.3,
+      "actual": 0.34,
+      "ok": true
+    },
+    {
+      "check": "delay 1: median fixed premium [%]",
+      "expected": 10.4,
+      "actual": 10.45,
+      "ok": true
+    },
+    {
+      "check": "delay 1: median swap premium [%]",
+      "expected": 0.4,
+      "actual": 0.37,
+      "ok": true
+    }
+  ]
+}

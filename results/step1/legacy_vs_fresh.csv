@@ -1,0 +1,5 @@
+method,legacy file,cases compared,max |ΔV diff| [m/s],cases >0.1% ΔV diff,same assignment,same KOZ verdict
+convex,sweep_convex_20261118_174829.csv,360,0.0,0,360,360
+cw,sweep_cw_20261118_174740.csv,360,0.0,0,360,360
+scp_sat2,sweep_scp_convex_20261118_172439.csv,360,0.0,0,360,360
+scp_reslot,sweep_scp_reslot_convex_20261118_192230.csv,360,0.0,0,360,360

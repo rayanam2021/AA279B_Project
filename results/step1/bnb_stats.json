@@ -1,0 +1,31 @@
+{
+  "n_factorial": 6,
+  "cases": 360,
+  "explored_mean": 1.3333333333333333,
+  "scp_solves_mean": 0.46944444444444444,
+  "pruning_rate_mean_pct": 77.77777777777779,
+  "scp_pruning_rate_mean_pct": 92.17592592592594,
+  "explored_total": 480,
+  "brute_total": 2160,
+  "scp_solves_total": 169,
+  "explored_hist": {
+    "1": 247,
+    "2": 109,
+    "3": 1,
+    "4": 3
+  },
+  "scp_solves_hist": {
+    "0": 213,
+    "1": 132,
+    "2": 11,
+    "3": 1,
+    "4": 3
+  },
+  "brute_cases": 360,
+  "bnb_worse_than_brute": 2,
+  "bnb_better_than_brute": 7,
+  "max_rel_diff": 0.00037260326184704844,
+  "same_assignment": 357,
+  "time_bnb_total_s": 264.8719207444228,
+  "time_brute_total_s": 2782.603704164736
+}

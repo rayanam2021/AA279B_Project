@@ -1,0 +1,37 @@
+file,group,author,lines
+cwsim/__init__.py,core library,rayanam2021,49
+cwsim/__init__.py,core library,Zeb Barry,32
+cwsim/constants.py,core library,rayanam2021,5
+cwsim/dynamics.py,core library,rayanam2021,138
+cwsim/frames.py,core library,rayanam2021,63
+cwsim/orbits.py,core library,rayanam2021,69
+cwsim/roe.py,core library,Zeb Barry,634
+cwsim/satellites.py,core library,rayanam2021,56
+cwsim/scp.py,core library,rayanam2021,336
+cwsim/scp.py,core library,Zeb Barry,614
+cwsim/simulation.py,core library,rayanam2021,70
+cwsim/visualization.py,core library,rayanam2021,308
+examples/demo_formation.py,examples & demos,rayanam2021,94
+examples/demo_roe_recovery.py,examples & demos,Zeb Barry,109
+examples/demo_scp_recovery.py,examples & demos,rayanam2021,89
+examples/sweep.py,examples & demos,Zeb Barry,374
+examples/sweep_angles.py,examples & demos,Zeb Barry,288
+examples/sweep_recovery.py,examples & demos,rayanam2021,283
+examples/sweep_recovery.py,examples & demos,Zeb Barry,1
+examples/sweep_scp.py,examples & demos,Zeb Barry,544
+examples/two_impulse_interactive.ipynb,examples & demos,Zeb Barry,485
+my_trade_studies/analyze_sweep.py,trade studies / sweeps,Julian Brown,217
+my_trade_studies/configurable_scp_sweep.py,trade studies / sweeps,Zeb Barry,300
+my_trade_studies/configurable_scp_sweep.py,trade studies / sweeps,Julian Brown,26
+my_trade_studies/diagnose_case.py,trade studies / sweeps,Julian Brown,103
+my_trade_studies/keepout_filter_check.py,trade studies / sweeps,Zeb Barry,300
+my_trade_studies/magnitude_delay_angular_sweep.py,trade studies / sweeps,Julian Brown,301
+my_trade_studies/magnitude_delay_angular_sweep_modified.py,trade studies / sweeps,Julian Brown,481
+my_trade_studies/magnitude_delay_angular_sweep_modified.py,trade studies / sweeps,Zeb Barry,2
+my_trade_studies/plot_sweep_comparison.py,trade studies / sweeps,Zeb Barry,263
+my_trade_studies/plot_sweep_trajectories.py,trade studies / sweeps,Zeb Barry,250
+report/report.tex,report,rayanam2021,784
+tests/test_dynamics.py,tests,rayanam2021,113
+tests/test_roe.py,tests,Zeb Barry,304
+tests/test_scp.py,tests,rayanam2021,75
+tests/test_scp.py,tests,Zeb Barry,123

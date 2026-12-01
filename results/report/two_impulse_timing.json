@@ -1,0 +1,99 @@
+{
+  "all": {
+    "fixed_over_convex": {
+      "n": 360,
+      "median": 2.771,
+      "mean": 2.912,
+      "p95": 4.893,
+      "max": 5.731,
+      "min": 1.08
+    },
+    "best_over_convex": {
+      "n": 360,
+      "median": 1.061,
+      "mean": 1.238,
+      "p95": 1.746,
+      "max": 1.806,
+      "min": 1.0
+    },
+    "fixed_viol_pct": 35.0,
+    "best_viol_pct": 30.277777777777775,
+    "gap_closed_by_timing_pct": {
+      "n": 360,
+      "median": 91.748,
+      "mean": 82.059,
+      "p95": 99.913,
+      "max": 99.987,
+      "min": 0.0
+    },
+    "best_t1_orbits": {
+      "n": 360,
+      "median": 0.282,
+      "mean": 0.362,
+      "p95": 0.926,
+      "max": 1.679,
+      "min": 0.0
+    },
+    "best_t2_orbits": {
+      "n": 360,
+      "median": 1.883,
+      "mean": 1.643,
+      "p95": 2.15,
+      "max": 2.15,
+      "min": 0.471
+    }
+  },
+  "binding": {
+    "n": 148,
+    "best_over_convex": {
+      "n": 148,
+      "median": 1.323,
+      "mean": 1.317,
+      "p95": 1.787,
+      "max": 1.806,
+      "min": 1.0
+    },
+    "best_viol_pct": 66.21621621621621,
+    "safe_found": 143,
+    "safe_over_convex_pct": {
+      "n": 143,
+      "median": 55.078,
+      "mean": 73.207,
+      "p95": 184.076,
+      "max": 276.153,
+      "min": 0.239
+    },
+    "scp_fixed_over_convex_pct": {
+      "n": 148,
+      "median": 10.614,
+      "mean": 21.252,
+      "p95": 75.169,
+      "max": 274.209,
+      "min": 0.001
+    },
+    "scp_reslot_over_convex_pct": {
+      "n": 148,
+      "median": 2.543,
+      "mean": 10.817,
+      "p95": 52.269,
+      "max": 192.277,
+      "min": -0.0
+    },
+    "scp_fixed_vs_safe_ti_pct": {
+      "n": 143,
+      "median": -28.758,
+      "mean": -30.954,
+      "p95": -14.305,
+      "max": -0.237,
+      "min": -64.333
+    },
+    "scp_reslot_vs_safe_ti_pct": {
+      "n": 143,
+      "median": -33.66,
+      "mean": -36.161,
+      "p95": -23.131,
+      "max": -0.237,
+      "min": -64.333
+    }
+  }
+}

@@ -129,7 +129,7 @@ Verdict:
   - Open loop: solve once at t_delay from the noisy estimate.
   - Closed loop: re-solve at each burn time of the current plan, at most 20 solves per run.
   - The planner targets the J2 slot state at tf.
-  - 30 cases stratified by delay × KOZ-binding (seed 20261129), 100 runs per case (30 for the two-body diagnostic).
+  - 30 cases stratified by delay × KOZ-binding (seed 20261129), 50 runs per case (20 for the two-body diagnostic): 1,500 and 600 runs per arm.
 - [CONFIRM] Step 5 time budget: the initial plan must finish within 10% of the reaction-delay window (57 s at 0.1 orbit), and a closed-loop re-solve within half a burn-node interval (45 s). The embedded estimate scales the laptop's single-core times by 4.5× (Pi 5) and 12× (Pi 4). These ratios are approximate; the benchmark script exists to replace them with measurements.
 - [CONFIRM] Contributions: `git blame` shows the last committer of each line, which can't show pair programming or AI assistance. "Julian Brown" and "Julian-Cole-B" look like one person.
 
